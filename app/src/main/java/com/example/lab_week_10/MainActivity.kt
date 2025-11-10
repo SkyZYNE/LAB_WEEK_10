@@ -13,6 +13,9 @@ import kotlin.getValue
 import androidx.room.Room
 import com.example.lab_week_10.database.Total
 import com.example.lab_week_10.database.TotalDatabase
+import android.widget.Toast
+import com.example.lab_week_10.database.TotalObject
+import java.util.Date
 
 class MainActivity : AppCompatActivity() {
     // Create an instance of the TotalDatabase
@@ -27,6 +30,14 @@ class MainActivity : AppCompatActivity() {
         // Initialize the value of the total from the database
         initializeValueFromDatabase()
         prepareViewModel()
+    }
+    override fun onStart() {
+        super.onStart()
+        val total = db.totalDao().getTotal(ID)
+        if (total.isNotEmpty()) {
+            val lastDate = total.first().total.date
+            Toast.makeText(this, "Last updated: $lastDate", Toast.LENGTH_LONG).show()
+        }
     }
     private fun updateText(total: Int) {
         findViewById<TextView>(R.id.text_total).text =
@@ -48,7 +59,10 @@ class MainActivity : AppCompatActivity() {
         return Room.databaseBuilder(
             applicationContext,
             TotalDatabase::class.java, "total-database"
-        ).allowMainThreadQueries().build()
+        )
+            .allowMainThreadQueries()
+            .fallbackToDestructiveMigration()
+            .build()
     }
     // Initialize the value of the total from the database
     // If the database is empty, insert a new Total object with the value of 0
@@ -56,9 +70,12 @@ class MainActivity : AppCompatActivity() {
     private fun initializeValueFromDatabase() {
         val total = db.totalDao().getTotal(ID)
         if (total.isEmpty()) {
-            db.totalDao().insert(Total(id = 1, total = 0))
+            db.totalDao().insert(
+                Total(id = 1, total = TotalObject(value = 0, date = java.util.Date().toString()))
+            )
+            viewModel.setTotal(0)
         } else {
-            viewModel.setTotal(total.first().total)
+            viewModel.setTotal(total.first().total.value)
         }
     }
     // The ID of the Total object in the database
@@ -70,7 +87,15 @@ class MainActivity : AppCompatActivity() {
     // even if the app is closed
     override fun onPause() {
         super.onPause()
-        db.totalDao().update(Total(ID, viewModel.total.value!!))
+        db.totalDao().update(
+            Total(
+                ID,
+                TotalObject(
+                    value = viewModel.total.value!!,
+                    date = java.util.Date().toString()
+                )
+            )
+        )
     }
     companion object {
         const val ID: Long = 1
